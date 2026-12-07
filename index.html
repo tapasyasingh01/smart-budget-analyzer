@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Budget Analyzer (₹)</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="auth.html"></script>
+  <script>
+    const session = sessionStorage.getItem("smartBudgetSession");
+
+    if (!session) {
+        window.location.replace("auth.html");
+    }
+</script>
+
+</head>
+<body>
+  <div class="app-container">
+    <!-- Top Header -->
+    <header class="topbar">
+      <button onclick="logoutUser()">logout</button>
+      <div>
+        <h1>Smart Budget Analyzer</h1>
+        <h2>Welcome, <span id="dashboardUserName">User</span>!</h2>
+        <p class="subtitle">Track income &amp; expenses, enforce category limits, and prevent overspending</p>
+      </div>
+      <div class="budget-goal-box">
+        <label for="monthlyBudgetInput">Monthly Budget (₹)</label>
+        <div class="inline-group">
+          <input type="number" id="monthlyBudgetInput" min="500" step="500" value="30000" />
+          <button type="button" id="saveBudgetBtn" class="btn btn-secondary">Update</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Summary Cards -->
+    <section class="summary-grid">
+      <div class="card">
+        <span class="label">Monthly Budget</span>
+        <strong id="totalBudgetDisplay" class="value">₹30,000</strong>
+      </div>
+      <div class="card">
+        <span class="label">Total Income</span>
+        <strong id="totalIncomeDisplay" class="value income">₹0</strong>
+      </div>
+      <div class="card">
+        <span class="label">Total Spent</span>
+        <strong id="totalSpentDisplay" class="value expense">₹0</strong>
+      </div>
+      <div class="card">
+        <span class="label">Remaining Budget</span>
+        <strong id="remainingDisplay" class="value income">₹30,000</strong>
+      </div>
+      <div class="card">
+        <span class="label">Budget Used</span>
+        <strong id="usagePercentDisplay" class="value">0%</strong>
+      </div>
+    </section>
+
+    <!-- Form & Smart Alerts -->
+    <section class="workspace-grid">
+      <div class="card">
+        <div class="card-head">
+          <h2 id="formTitle">Add Expense / Income</h2>
+          <button type="button" id="cancelEditBtn" class="btn btn-secondary btn-sm hidden">Cancel Edit</button>
+        </div>
+
+        <form id="transactionForm" class="form-stack">
+          <input type="hidden" id="editIdInput" />
+
+          <div class="form-row">
+            <div class="field">
+              <label for="typeInput">Type</label>
+              <select id="typeInput">
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="categoryInput">Category</label>
+              <select id="categoryInput">
+                <option value="Food & Dining">Food &amp; Dining</option>
+                <option value="Rent & Bills">Rent &amp; Bills</option>
+                <option value="Transport">Transport</option>
+                <option value="Shopping">Shopping</option>
+                <option value="Health">Health</option>
+                <option value="Entertainment">Entertainment</option>
+                <option value="Salary / Side Income">Salary / Side Income</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="amountInput">Amount (₹)</label>
+              <input type="number" id="amountInput" placeholder="e.g. 450" min="1" step="any" required />
+            </div>
+            <div class="field">
+              <label for="dateInput">Date</label>
+              <input type="date" id="dateInput" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="noteInput">Note</label>
+            <input type="text" id="noteInput" placeholder="e.g. Grocery store, electricity bill, freelance" />
+          </div>
+
+          <button type="submit" id="submitFormBtn" class="btn btn-primary">Add Entry</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Smart Insights &amp; Overspending Alerts</h2>
+        <div id="insightsBox" class="insights-box"></div>
+      </div>
+    </section>
+
+    <!-- Charts -->
+    <section class="charts-grid">
+      <div class="card">
+        <h2>Spending Breakdown</h2>
+        <div class="chart-wrapper">
+          <canvas id="categoryDoughnutChart"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Spent vs. Monthly Limit</h2>
+        <div class="chart-wrapper">
+          <canvas id="limitComparisonChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Per-Category Limits & Progress -->
+    <section class="card">
+      <div class="section-header">
+        <div>
+          <h2>Category Budget Limits</h2>
+          <p class="subtitle">Set monthly limits per category; alerts trigger at 80% warning and 100%+ over limit</p>
+        </div>
+        <div class="inline-group">
+          <button type="button" id="resetLimitsBtn" class="btn btn-secondary">Default Limits</button>
+          <button type="button" id="saveLimitsBtn" class="btn btn-primary">Save Limits</button>
+        </div>
+      </div>
+      <div id="categoryLimitsGrid" class="limits-grid"></div>
+    </section>
+
+    <!-- Transactions Table -->
+    <section class="card">
+      <div class="section-header">
+        <h2>Transactions</h2>
+        <div class="table-actions">
+          <input type="search" id="searchNoteInput" placeholder="Search note or category..." />
+          <select id="filterType">
+            <option value="ALL">All Types</option>
+            <option value="expense">Expenses Only</option>
+            <option value="income">Income Only</option>
+          </select>
+          <select id="filterCategory">
+            <option value="ALL">All Categories</option>
+            <option value="Food &amp; Dining">Food &amp; Dining</option>
+            <option value="Rent &amp; Bills">Rent &amp; Bills</option>
+            <option value="Transport">Transport</option>
+            <option value="Shopping">Shopping</option>
+            <option value="Health">Health</option>
+            <option value="Entertainment">Entertainment</option>
+            <option value="Salary / Side Income">Salary / Side Income</option>
+            <option value="Other">Other</option>
+          </select>
+          <button type="button" id="exportCsvBtn" class="btn btn-secondary">Export CSV</button>
+          <button type="button" id="clearAllBtn" class="btn btn-danger">Reset All</button>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Category</th>
+              <th>Note</th>
+              <th>Type</th>
+              <th>Amount</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="transactionsBody">
+            <tr>
+              <td colspan="6" class="empty-state">No transactions added yet.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
